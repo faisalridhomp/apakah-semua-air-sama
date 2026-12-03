@@ -56,9 +56,29 @@ import os
 # Reversal: abundant water refuses you, scarce water saves you.
 LINE = "Tidak: 97% air bumi asin tak bisa diminum, 3% tawar menghidupimu — sama-sama H2O, yang melimpah menolakmu, yang sedikit menyelamatkanmu."
 
-assert LINE == LINE.strip(), "entry line must not carry leading/trailing whitespace"
-assert not LINE.endswith("\n"), "entry line must not end with a newline"
-assert 1 <= len(LINE) <= 140
+def validate_line(line):
+    """Explicit gate validation — must survive `python -O` (asserts do not).
+
+    Checks both the char gate (1-140 chars) and the byte gate (138 bytes):
+    the tie-break scores raw bytes, and the em-dash is 3 bytes in UTF-8,
+    so a char count alone cannot catch a byte drift.
+    """
+    if line != line.strip():
+        raise SystemExit("gate: entry line must not carry leading/trailing whitespace")
+    if line.endswith("\n"):
+        raise SystemExit("gate: entry line must not end with a newline")
+    if not 1 <= len(line) <= 140:
+        raise SystemExit(f"gate: entry is {len(line)} chars, must be 1-140 chars")
+    encoded = line.encode("utf-8")
+    if len(encoded) != 138:
+        raise SystemExit(
+            f"gate: entry is {len(encoded)} bytes, expected 138 "
+            f"({len(line)} chars; the em-dash is 3 bytes in UTF-8 and the "
+            "tie-break scores raw bytes, so a byte drift is a score drift)"
+        )
+
+
+validate_line(LINE)
 
 OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
 if not OUTPUT_DIR or not OUTPUT_DIR.strip():
@@ -78,9 +98,15 @@ def main():
     os.chmod(path, 0o644)
     with open(path, "rb") as f:
         data = f.read()
-    assert data == LINE.encode("utf-8"), "entry.txt bytes differ from LINE"
-    assert 1 <= len(data) <= 140, "gate: entry must be 1-140 chars"
-    assert len(data) == 138, "entry bytes drifted from the reviewed line (136 chars, 138 bytes: em-dash is 3 bytes)"
+    if data != LINE.encode("utf-8"):
+        raise SystemExit("gate: entry.txt bytes differ from LINE")
+    if not 1 <= len(data) <= 140:
+        raise SystemExit(f"gate: entry.txt is {len(data)} bytes, must be 1-140")
+    if len(data) != 138:
+        raise SystemExit(
+            f"gate: entry.txt is {len(data)} bytes, expected 138 "
+            "(136 chars, 138 bytes: em-dash is 3 bytes)"
+        )
 
 
 if __name__ == "__main__":
